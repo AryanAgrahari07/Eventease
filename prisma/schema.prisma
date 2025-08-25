@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DB_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  role          UserRole       @default(PUBLIC)
+  avatar        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  emailVerified Boolean        @default(false)
+  image         String?
+  password      String?
+  accounts      Account[]
+  events        Event[]
+  notifications Notification[]
+  rsvps         RSVP[]
+
+  @@map("users")
+}
+
+model Event {
+  id            String          @id @default(cuid())
+  title         String
+  description   String?
+  startDateTime DateTime
+  endDateTime   DateTime?
+  location      String
+  capacity      Int?
+  isPublic      Boolean         @default(true)
+  coverImage    String?
+  customFields  Json?
+  slug          String          @unique
+  views         Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  creatorId     String
+  analytics     EventAnalytics?
+  creator       User            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+  rsvps         RSVP[]
+
+  @@map("events")
+}
+
+model RSVP {
+  id           String     @id @default(cuid())
+  status       RSVPStatus @default(PENDING)
+  attendeeData Json
+  notes        String?
+  submittedAt  DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  eventId      String
+  userId       String?
+  event        Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user         User?      @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+  @@map("rsvps")
+}
+
+model EventAnalytics {
+  id             String    @id @default(cuid())
+  eventId        String    @unique
+  totalViews     Int       @default(0)
+  uniqueViews    Int       @default(0)
+  conversionRate Float     @default(0)
+  peakViewTime   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  event          Event     @relation(fields: [eventId], references: [id])
+
+  @@map("event_analytics")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  userId    String
+  eventId   String?
+  event     Event?           @relation(fields: [eventId], references: [id])
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  metadata  String?
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("password_reset_tokens")
+}
+
+model Account {
+  id                String    @id @default(cuid())
+  userId            String
+  type              String?
+  provider          String?
+  providerAccountId String?
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  password          String?
+  accountId         String
+  expiresAt         DateTime?
+  providerId        String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@map("accounts")
+}
+
+model VerificationOtp {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  otp       String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("verification_otps")
+}
+
+model PendingRegistration {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("pending_registrations")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+  EVENT_OWNER
+  PUBLIC
+}
+
+enum RSVPStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  WAITLISTED
+}
+
+enum NotificationType {
+  NEW_RSVP
+  EVENT_REMINDER
+  CAPACITY_REACHED
+  EVENT_UPDATED
+}
